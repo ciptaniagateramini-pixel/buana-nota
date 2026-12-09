@@ -58,10 +58,10 @@ async function boot(){
 
 /* ===== tab ===== */
 function setTab(t){
-  tab=t;['order','rekap','user'].forEach(x=>{$('#v-'+x).hidden=x!==t;$('#tab-'+x).classList.toggle('on',x===t)});
-  if(t==='rekap')loadRekap();if(t==='user')loadUsers();
+  tab=t;['order','halim','rekap','user'].forEach(x=>{$('#v-'+x).hidden=x!==t;$('#tab-'+x).classList.toggle('on',x===t)});
+  if(t==='rekap')loadRekap();if(t==='user')loadUsers();if(t==='halim')loadHalim();
 }
-['order','rekap','user'].forEach(t=>$('#tab-'+t).onclick=()=>setTab(t));
+['order','halim','rekap','user'].forEach(t=>$('#tab-'+t).onclick=()=>setTab(t));
 
 /* ===== daftar order ===== */
 async function loadOrders(){
@@ -182,6 +182,95 @@ async function loadRekap(){
     <h3>Barang terlaris (berdasarkan nilai)</h3><div class="tablewrap"><table class="plain"><thead><tr><th>Barang</th><th class="r">Jumlah</th><th class="r">Nilai</th></tr></thead><tbody>${j.topBarang.length?j.topBarang.map(t=>`<tr><td>${esc(t.nama)}</td><td class="r">${(+t.qty).toLocaleString('id-ID')} ${esc(t.satuan)}</td><td class="r">${rp(+t.nilai)}</td></tr>`).join(''):'<tr><td colspan="3" class="note">Belum ada data.</td></tr>'}</tbody></table></div>`;
   }catch(e){toast(e.message)}
 }
+
+/* ===== nota TB. Halim ===== */
+const HALIM={nama:'TB. HALIM',usaha:'MENJUAL BAHAN BANGUNAN DAN ALAT ALAT LISTRIK',
+  alamat:'Samping Pom Bensin Cikadu, Jl. Raya Bendul - Sukatani, Purwakarta',hp:'0819 1259 9466'};
+let hList=[],hDraft=null,hDirty=false,hArmDel=false;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const hNew=()=>({id:0,noNota:'',tgl:today(),nama:'',alamat:'',kontak:'',items:[{nama:'',qty:1,satuan:'sak',ket:'',harga:0}],diskon:0,ongkir:0,bayar:'Belum bayar'});
+const tglTxt=s=>fmtDate(s+'T00:00:00');
+const hFile=n=>'Nota_TB-Halim_'+n.noNota.replace(/\//g,'-')+'_'+safe(n.nama)+'.pdf';
+async function loadHalim(){
+  try{const j=await api('halim_list');hList=j.nota;if(!hDraft){hDraft=hNew();hDirty=false;renderHForm()}renderHList()}
+  catch(e){toast(e.message)}
+}
+function renderHList(){
+  const q=$('#h-cari').value.trim().toLowerCase();
+  const l=hList.filter(n=>!q||n.nama.toLowerCase().includes(q)||n.noNota.toLowerCase().includes(q));
+  $('#h-list').innerHTML=l.length?l.map(n=>`<div class="oitem${hDraft&&n.id===hDraft.id?' on':''}" data-hid="${n.id}"><b>${esc(n.nama)}</b><span>${esc(n.noNota)} · ${tglTxt(n.tgl)} · ${rp(n.total)}</span><br><span class="badge">${esc(n.bayar)}</span> <button class="btn ghost sm" data-hpdf="${n.id}" style="margin-top:4px;padding:3px 8px">⬇ PDF</button></div>`).join('')
+    :`<div class="empty">${q?'Tidak ditemukan.':'Belum ada nota TB. Halim.'}</div>`;
+}
+function hLeave(){return !hDirty||confirm('Perubahan di form belum disimpan. Buang perubahan?')}
+$('#h-cari').addEventListener('input',renderHList);
+$('#h-baru').onclick=()=>{if(!hLeave())return;hDraft=hNew();hDirty=false;hArmDel=false;renderHForm();renderHList();$('#h-form').scrollIntoView({behavior:'smooth',block:'start'})};
+$('#h-list').addEventListener('click',e=>{
+  const p=e.target.closest('[data-hpdf]');
+  if(p){const n=hList.find(x=>x.id===+p.dataset.hpdf);if(n)makeHalim(n).save(hFile(n));return}
+  const it=e.target.closest('[data-hid]');if(!it)return;
+  const n=hList.find(x=>x.id===+it.dataset.hid);if(!n||(hDraft&&hDraft.id===n.id&&!hDirty))return;
+  if(!hLeave())return;
+  hDraft=clone(n);hDirty=false;hArmDel=false;renderHForm();renderHList();$('#h-form').scrollIntoView({behavior:'smooth',block:'start'});
+});
+function renderHForm(){
+  const o=hDraft;
+  let h=`<h2>${o.id?'Nota '+esc(o.noNota):'Nota baru TB. Halim'}</h2>
+  <div class="grid2"><div><label>Kepada (nama pembeli)</label><input data-h="nama" maxlength="120" value="${esc(o.nama)}" placeholder="mis. Pak Asep"></div>
+  <div><label>Tanggal nota</label><input data-h="tgl" type="date" value="${esc(o.tgl)}"></div>
+  <div><label>Alamat (boleh kosong)</label><input data-h="alamat" maxlength="300" value="${esc(o.alamat)}"></div>
+  <div><label>No. HP (boleh kosong)</label><input data-h="kontak" maxlength="40" inputmode="tel" value="${esc(o.kontak)}"></div></div>
+  <h3>Barang</h3><div class="tablewrap"><table class="items"><thead><tr><th>#</th><th style="width:36%">Nama barang</th><th style="width:11%">Jumlah</th><th style="width:14%">Satuan</th><th class="r" style="width:17%">Harga satuan</th><th class="r" style="width:17%">Subtotal</th><th></th></tr></thead><tbody>`;
+  o.items.forEach((i,k)=>{
+    h+=`<tr data-hi="${k}"><td>${k+1}</td><td><input data-h="nama" maxlength="200" value="${esc(i.nama)}" placeholder="mis. Semen 50 kg"></td><td><input data-h="qty" type="number" step="any" min="0" value="${i.qty}"></td><td><select data-h="satuan">${satOpts(i.satuan)}</select></td><td><input data-h="harga" type="number" step="any" min="0" inputmode="numeric" value="${i.harga||''}" placeholder="0" style="text-align:right"></td><td class="r sub">${rp(num(i.qty)*num(i.harga))}</td><td><button class="x" data-hact="del-row" data-i="${k}" style="height:34px" title="Hapus baris">×</button></td></tr>`;
+  });
+  h+=`</tbody></table></div><button class="btn ghost sm" data-hact="add-row" style="margin-top:8px">+ Tambah baris</button>
+  <div class="tot"><div><span>Subtotal</span><span id="h-sub">${rp(subtotal(o))}</span></div>
+  <div><span>Diskon</span><input data-h="diskon" type="number" min="0" inputmode="numeric" value="${o.diskon||''}" placeholder="0" style="width:150px;text-align:right"></div>
+  <div><span>Ongkos kirim</span><input data-h="ongkir" type="number" min="0" inputmode="numeric" value="${o.ongkir||''}" placeholder="0" style="width:150px;text-align:right"></div>
+  <div class="gt"><span>TOTAL</span><span id="h-total">${rp(grand(o))}</span></div></div>
+  <div class="grid2" style="margin-top:10px"><div><label>Status pembayaran</label><select data-h="bayar">${BAYAR.map(b=>`<option${b===o.bayar?' selected':''}>${b}</option>`).join('')}</select></div></div>
+  <div class="actions"><button class="btn" data-hact="save">${o.id?'Simpan perubahan & unduh PDF':'Simpan & unduh PDF'}</button>`;
+  if(o.id)h+=`<button class="btn ghost" data-hact="pdf">⬇ Unduh PDF</button>`;
+  h+='</div>';
+  if(o.id){
+    h+=`<p class="note">Dibuat ${fmtDT(o.createdAt)}${o.oleh?' oleh '+esc(o.oleh):''}.</p>`;
+    if(user.role==='admin')h+=`<div class="actions" style="border-top:1px solid var(--line);padding-top:14px"><button class="btn warn${hArmDel?' armed':''}" data-hact="delete">${hArmDel?'Klik lagi: hapus nota ini':'Hapus nota'}</button></div>`;
+  }
+  $('#h-form').innerHTML=h;
+}
+function hTotals(){
+  $$('#h-form tr[data-hi]').forEach(tr=>{const i=hDraft.items[+tr.dataset.hi];$('.sub',tr).textContent=rp(num(i.qty)*num(i.harga))});
+  $('#h-sub').textContent=rp(subtotal(hDraft));$('#h-total').textContent=rp(grand(hDraft));
+}
+function onHField(e){
+  const t=e.target,f=t.dataset&&t.dataset.h;if(!f||!hDraft)return;const tr=t.closest('tr[data-hi]');
+  if(tr){const i=hDraft.items[+tr.dataset.hi];i[f]=['qty','harga'].includes(f)?num(t.value):t.value}
+  else hDraft[f]=['diskon','ongkir'].includes(f)?num(t.value):t.value;
+  hDirty=true;hTotals();
+}
+$('#h-form').addEventListener('input',onHField);$('#h-form').addEventListener('change',onHField);
+$('#h-form').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-hact]');if(!b||!hDraft)return;const a=b.dataset.hact,o=hDraft;
+  if(a!=='delete'&&hArmDel){hArmDel=false}
+  if(a==='add-row'){o.items.push({nama:'',qty:1,satuan:'sak',ket:'',harga:0});hDirty=true;renderHForm();const r=$$('#h-form tr[data-hi]').pop();if(r)$('input',r).focus()}
+  else if(a==='del-row'){o.items.splice(+b.dataset.i,1);if(!o.items.length)o.items.push({nama:'',qty:1,satuan:'sak',ket:'',harga:0});hDirty=true;renderHForm()}
+  else if(a==='pdf'){if(hDirty){toast('Simpan dulu perubahannya.');return}makeHalim(o).save(hFile(o))}
+  else if(a==='save'){
+    b.disabled=true;
+    try{
+      const items=o.items.filter(i=>String(i.nama).trim()!=='').map(i=>({nama:i.nama,qty:num(i.qty),satuan:i.satuan,ket:'',harga:num(i.harga)}));
+      const j=await api('halim_save',{body:{id:o.id,tgl:o.tgl,nama:o.nama,alamat:o.alamat,kontak:o.kontak,items,diskon:num(o.diskon),ongkir:num(o.ongkir),bayar:o.bayar}});
+      hDraft=clone(j.nota);hDirty=false;renderHForm();
+      const k=hList.findIndex(x=>x.id===j.nota.id);if(k>=0)hList[k]=j.nota;else hList.unshift(j.nota);renderHList();
+      makeHalim(j.nota).save(hFile(j.nota));toast('Nota '+j.nota.noNota+' tersimpan, PDF diunduh');
+    }catch(err){toast(err.message);b.disabled=false}
+  }
+  else if(a==='delete'){
+    if(!hArmDel){hArmDel=true;renderHForm();return}
+    try{await api('halim_delete',{body:{id:o.id}});hList=hList.filter(x=>x.id!==o.id);hDraft=hNew();hDirty=false;hArmDel=false;renderHForm();renderHList();toast('Nota dihapus')}
+    catch(err){hArmDel=false;toast(err.message)}
+  }
+});
 
 /* ===== pengguna ===== */
 async function loadUsers(){
@@ -307,6 +396,43 @@ function makeSJ(o){
   doc.text('Barang telah diterima dalam keadaan baik dan jumlah sesuai.',14,y);
   signatures(doc,y+10,['Penerima','Driver','Pengirim']);
   watermark(doc);
+  return doc;
+}
+
+function makeHalim(n){
+  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});
+  doc.setTextColor(31,42,55);doc.setDrawColor(31,42,55);
+  doc.setFont('helvetica','bold');doc.setFontSize(24);doc.text(HALIM.nama,105,20,{align:'center'});
+  doc.setFontSize(11);doc.text(HALIM.usaha,105,27,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  doc.text('Alamat: '+HALIM.alamat,105,32.5,{align:'center'});
+  doc.text('HP: '+HALIM.hp,105,37.5,{align:'center'});
+  doc.setLineWidth(.8);doc.line(14,41,196,41);doc.setLineWidth(.25);doc.line(14,42.3,196,42.3);
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('NOTA',105,50,{align:'center'});
+  let y=58;
+  doc.setFontSize(9.5);doc.setFont('helvetica','normal');doc.text('Kepada Yth.',14,y);
+  let ly=y+5;doc.setFont('helvetica','bold');const nm=doc.splitTextToSize(n.nama,100);doc.text(nm,14,ly);ly+=nm.length*4.5;
+  doc.setFont('helvetica','normal');
+  if(n.alamat){const al=doc.splitTextToSize(n.alamat,100);doc.text(al,14,ly);ly+=al.length*4.5}
+  if(n.kontak){doc.text('HP/WA: '+n.kontak,14,ly);ly+=4.5}
+  let ry=y;[['No. Nota',n.noNota],['Tanggal',tglTxt(n.tgl)],['Pembayaran',n.bayar]].forEach(([k,v])=>{doc.text(k,128,ry);doc.text(': '+v,152,ry,{maxWidth:44});ry+=5});
+  y=Math.max(ly,ry)+3;
+  doc.autoTable({startY:y,theme:'grid',head:[['No','Nama Barang','Jumlah','Satuan','Harga Satuan','Jumlah (Rp)']],
+    body:n.items.map((i,k)=>[k+1,i.nama,i.qty,i.satuan,rp(i.harga),rp(num(i.qty)*num(i.harga))]),
+    styles:{fontSize:9,cellPadding:2,textColor:[31,42,55],lineColor:[120,130,140]},headStyles:{fillColor:[31,42,55],textColor:[255,255,255],halign:'center',fontStyle:'bold'},
+    columnStyles:{0:{cellWidth:10,halign:'center'},2:{cellWidth:18,halign:'right'},3:{cellWidth:20},4:{cellWidth:30,halign:'right'},5:{cellWidth:32,halign:'right'}},margin:{left:14,right:14}});
+  y=doc.lastAutoTable.finalY+6;if(y>235){doc.addPage();y=20}
+  const ty=y;
+  const line=(k,v,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(bold?11:9.5);doc.text(k,140,y);doc.text(v,196,y,{align:'right'});y+=bold?7:5.5};
+  line('Subtotal',rp(subtotal(n)));
+  if(num(n.diskon))line('Diskon','- '+rp(n.diskon));
+  if(num(n.ongkir))line('Ongkos kirim',rp(n.ongkir));
+  doc.line(140,y-3.5,196,y-3.5);line('TOTAL',rp(grand(n)),true);
+  doc.setFont('helvetica','italic');doc.setFontSize(9);
+  const tl=doc.splitTextToSize('Terbilang: '+terbilang(grand(n)).replace(/^./,c=>c.toUpperCase())+' rupiah',115);doc.text(tl,14,ty);
+  const sy=Math.max(y+8,ty+tl.length*4.5+10);
+  signatures(doc,sy,['Penerima','Hormat kami,']);
+  doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(HALIM.nama,14+182*3/4,(sy>255?20:sy)+27,{align:'center'});
   return doc;
 }
 

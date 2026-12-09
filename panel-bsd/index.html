@@ -7,7 +7,7 @@
 </head><body>
 <header class="top"><div class="row"><img class="logo" src="../logo.jpg" alt="Logo"><h1>CV BUANA SASTRA DAHANA<small>Panel Petugas</small></h1></div>
 <div class="row" id="app-head" style="gap:10px;display:none"><span class="mode" id="who"></span>
-<div class="tabs"><button id="tab-order" class="on">Order <span id="cnt-new"></span></button><button id="tab-rekap">Rekap</button><button id="tab-user" hidden>Pengguna</button></div>
+<div class="tabs"><button id="tab-order" class="on">Order <span id="cnt-new"></span></button><button id="tab-halim">Nota TB. Halim</button><button id="tab-rekap">Rekap</button><button id="tab-user" hidden>Pengguna</button></div>
 <button class="chip" id="my-pin" style="background:rgba(255,255,255,.18);color:#fff;border:0">Ganti PIN</button><button class="chip" id="logout" style="background:rgba(255,255,255,.18);color:#fff;border:0">Keluar</button></div></header>
 <main>
 <section id="login" class="card login" hidden><h2>Masuk Petugas</h2>
@@ -17,6 +17,7 @@
 <p class="note" style="margin-top:12px">Perangkat ini akan diingat 60 hari.</p></section>
 <div id="app" hidden>
 <section id="v-order"><div class="split"><div class="card"><h2>Order masuk</h2><div class="chips" id="chips"></div><div id="olist"></div></div><div class="card" id="detail"></div></div></section>
+<section id="v-halim" hidden><div class="split"><div class="card"><h2>Nota TB. Halim</h2><div class="row" style="margin-bottom:10px"><button class="btn sm" id="h-baru">+ Nota baru</button><input id="h-cari" placeholder="Cari nama / no. nota" style="flex:1;min-width:150px"></div><div id="h-list"></div></div><div class="card" id="h-form"></div></div></section>
 <section id="v-rekap" class="card" hidden><h2 style="margin:0 0 10px">Rekap</h2>
 <div class="row" style="margin-bottom:6px"><select id="periode" style="width:auto"><option value="bulan">Per bulan</option><option value="semua">Semua waktu</option></select>
 <input id="bulan" type="month" style="width:auto"><input id="cari" placeholder="Cari pelanggan, mis. SDN 3 Plered" style="flex:1;min-width:200px">
@@ -26,4 +27,4 @@
 <h3>Tambah petugas</h3><div class="row"><input id="u-nama" placeholder="Nama" style="width:200px"><input id="u-pin" placeholder="PIN 6 angka" inputmode="numeric" maxlength="6" style="width:150px"><select id="u-role" style="width:130px"><option value="petugas">Petugas</option><option value="admin">Admin</option></select><button class="btn sm" id="u-add">Tambah</button></div>
 </section>
 </div></main><div class="toast" id="toast"></div>
-<script src="logo.js?v=3"></script><script src="panel.js?v=6"></script></body></html>
+<script src="logo.js?v=3"></script><script src="panel.js?v=7"></script></body></html>

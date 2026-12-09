@@ -192,6 +192,59 @@ if($act==='export_csv'){
   exit;
 }
 
+/* ---------- nota TB. Halim (nota manual, terpisah dari order CV BSD) ---------- */
+function halim_init(): void {
+  db()->exec("CREATE TABLE IF NOT EXISTS nota_halim(
+    id INT AUTO_INCREMENT PRIMARY KEY, no_nota VARCHAR(30) NOT NULL UNIQUE, tgl DATE NOT NULL,
+    nama VARCHAR(120) NOT NULL, alamat VARCHAR(300) NOT NULL DEFAULT '', kontak VARCHAR(40) NOT NULL DEFAULT '',
+    items MEDIUMTEXT NOT NULL, diskon DECIMAL(14,2) NOT NULL DEFAULT 0, ongkir DECIMAL(14,2) NOT NULL DEFAULT 0,
+    bayar ENUM('Belum bayar','DP','Lunas') NOT NULL DEFAULT 'Belum bayar', dibuat_oleh INT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    KEY(tgl)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+function fmt_halim(array $r): array {
+  $it=json_decode($r['items'],true)?:[];$sub=0;foreach($it as $i)$sub+=(float)$i['qty']*(float)$i['harga'];
+  return ['id'=>(int)$r['id'],'noNota'=>$r['no_nota'],'tgl'=>$r['tgl'],'nama'=>$r['nama'],'alamat'=>$r['alamat'],'kontak'=>$r['kontak'],
+    'items'=>$it,'diskon'=>(float)$r['diskon'],'ongkir'=>(float)$r['ongkir'],'bayar'=>$r['bayar'],'total'=>$sub-(float)$r['diskon']+(float)$r['ongkir'],
+    'oleh'=>$r['oleh']??null,'createdAt'=>strtotime($r['created_at'])*1000];
+}
+function load_halim(int $id): array {
+  $s=db()->prepare("SELECT h.*,u.nama AS oleh FROM nota_halim h LEFT JOIN users u ON u.id=h.dibuat_oleh WHERE h.id=?");$s->execute([$id]);
+  $r=$s->fetch();if(!$r) fail('Nota tidak ditemukan',404);return $r;
+}
+if($act==='halim_list'){
+  halim_init();
+  $rows=db()->query("SELECT h.*,u.nama AS oleh FROM nota_halim h LEFT JOIN users u ON u.id=h.dibuat_oleh ORDER BY h.tgl DESC,h.id DESC LIMIT 500")->fetchAll();
+  json_out(['nota'=>array_map('fmt_halim',$rows)]);
+}
+if($act==='halim_save'&&$post){
+  halim_init();
+  $nama=mb_substr(trim((string)($d['nama']??'')),0,120);if($nama==='') fail('Nama pembeli wajib diisi.');
+  $alamat=mb_substr(trim((string)($d['alamat']??'')),0,300);$kontak=mb_substr(trim((string)($d['kontak']??'')),0,40);
+  $tgl=(string)($d['tgl']??'');
+  if(!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$tgl,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1])) fail('Tanggal nota tidak valid.');
+  $items=clean_items($d['items']??[],true);$dis=money($d['diskon']??0);$ong=money($d['ongkir']??0);
+  $sub=array_sum(array_map(fn($i)=>$i['qty']*$i['harga'],$items));if($sub-$dis+$ong<0) fail('Diskon melebihi total.');
+  $b=$d['bayar']??'Belum bayar';if(!in_array($b,['Belum bayar','DP','Lunas'],true)) fail('Status bayar tidak valid.');
+  $js=json_encode($items,JSON_UNESCAPED_UNICODE);$id=(int)($d['id']??0);
+  if($id){
+    $o=load_halim($id);
+    db()->prepare("UPDATE nota_halim SET tgl=?,nama=?,alamat=?,kontak=?,items=?,diskon=?,ongkir=?,bayar=? WHERE id=?")->execute([$tgl,$nama,$alamat,$kontak,$js,$dis,$ong,$b,$id]);
+    log_act(null,$U['id'],'halim_ubah',$o['no_nota']);
+  }else{
+    $ym=substr($tgl,0,7);
+    $no=sprintf('HLM/%s/%04d',str_replace('-','/',$ym),next_seq('halim-'.$ym));
+    db()->prepare("INSERT INTO nota_halim(no_nota,tgl,nama,alamat,kontak,items,diskon,ongkir,bayar,dibuat_oleh) VALUES(?,?,?,?,?,?,?,?,?,?)")->execute([$no,$tgl,$nama,$alamat,$kontak,$js,$dis,$ong,$b,$U['id']]);
+    $id=(int)db()->lastInsertId();log_act(null,$U['id'],'halim_buat',$no);
+  }
+  json_out(['nota'=>fmt_halim(load_halim($id))]);
+}
+if($act==='halim_delete'&&$post){
+  require_admin();halim_init();$o=load_halim((int)($d['id']??0));
+  db()->prepare("DELETE FROM nota_halim WHERE id=?")->execute([$o['id']]);log_act(null,$U['id'],'halim_hapus',$o['no_nota']);
+  json_out(['ok'=>true]);
+}
+
 /* ---------- pengguna ---------- */
 if($act==='ganti_pin'&&$post){
   $s=db()->prepare("SELECT pin_hash FROM users WHERE id=?");$s->execute([$U['id']]);
