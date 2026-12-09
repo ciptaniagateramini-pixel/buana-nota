@@ -223,7 +223,7 @@ if($act==='halim_save'&&$post){
   $alamat=mb_substr(trim((string)($d['alamat']??'')),0,300);$kontak=mb_substr(trim((string)($d['kontak']??'')),0,40);
   $tgl=(string)($d['tgl']??'');
   if(!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$tgl,$m)||!checkdate((int)$m[2],(int)$m[3],(int)$m[1])) fail('Tanggal nota tidak valid.');
-  $items=clean_items($d['items']??[],true);$dis=money($d['diskon']??0);$ong=money($d['ongkir']??0);
+  $items=clean_items($d['items']??[],false);$dis=money($d['diskon']??0);$ong=money($d['ongkir']??0);
   $sub=array_sum(array_map(fn($i)=>$i['qty']*$i['harga'],$items));if($sub-$dis+$ong<0) fail('Diskon melebihi total.');
   $b=$d['bayar']??'Belum bayar';if(!in_array($b,['Belum bayar','DP','Lunas'],true)) fail('Status bayar tidak valid.');
   $js=json_encode($items,JSON_UNESCAPED_UNICODE);$id=(int)($d['id']??0);

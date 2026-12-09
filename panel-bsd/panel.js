@@ -221,7 +221,7 @@ function renderHForm(){
   <div><label>No. HP (boleh kosong)</label><input data-h="kontak" maxlength="40" inputmode="tel" value="${esc(o.kontak)}"></div></div>
   <h3>Barang</h3><div class="tablewrap"><table class="items"><thead><tr><th>#</th><th style="width:36%">Nama barang</th><th style="width:11%">Jumlah</th><th style="width:14%">Satuan</th><th class="r" style="width:17%">Harga satuan</th><th class="r" style="width:17%">Subtotal</th><th></th></tr></thead><tbody>`;
   o.items.forEach((i,k)=>{
-    h+=`<tr data-hi="${k}"><td>${k+1}</td><td><input data-h="nama" maxlength="200" value="${esc(i.nama)}" placeholder="mis. Semen 50 kg"></td><td><input data-h="qty" type="number" step="any" min="0" value="${i.qty}"></td><td><select data-h="satuan">${satOpts(i.satuan)}</select></td><td><input data-h="harga" type="number" step="any" min="0" inputmode="numeric" value="${i.harga||''}" placeholder="0" style="text-align:right"></td><td class="r sub">${rp(num(i.qty)*num(i.harga))}</td><td><button class="x" data-hact="del-row" data-i="${k}" style="height:34px" title="Hapus baris">×</button></td></tr>`;
+    h+=`<tr data-hi="${k}"><td>${k+1}</td><td><input data-h="nama" maxlength="200" value="${esc(i.nama)}" placeholder="mis. Semen 50 kg"></td><td><input data-h="qty" type="number" step="any" min="0" value="${i.qty}"></td><td><select data-h="satuan">${satOpts(i.satuan)}</select></td><td><input data-h="harga" type="number" step="any" min="0" inputmode="numeric" value="${i.harga||''}" placeholder="boleh kosong" style="text-align:right"></td><td class="r sub">${rp(num(i.qty)*num(i.harga))}</td><td><button class="x" data-hact="del-row" data-i="${k}" style="height:34px" title="Hapus baris">×</button></td></tr>`;
   });
   h+=`</tbody></table></div><button class="btn ghost sm" data-hact="add-row" style="margin-top:8px">+ Tambah baris</button>
   <div class="tot"><div><span>Subtotal</span><span id="h-sub">${rp(subtotal(o))}</span></div>
@@ -418,18 +418,19 @@ function makeHalim(n){
   let ry=y;[['No. Nota',n.noNota],['Tanggal',tglTxt(n.tgl)],['Pembayaran',n.bayar]].forEach(([k,v])=>{doc.text(k,128,ry);doc.text(': '+v,152,ry,{maxWidth:44});ry+=5});
   y=Math.max(ly,ry)+3;
   doc.autoTable({startY:y,theme:'grid',head:[['No','Nama Barang','Jumlah','Satuan','Harga Satuan','Jumlah (Rp)']],
-    body:n.items.map((i,k)=>[k+1,i.nama,i.qty,i.satuan,rp(i.harga),rp(num(i.qty)*num(i.harga))]),
+    body:n.items.map((i,k)=>[k+1,i.nama,i.qty,i.satuan,num(i.harga)?rp(i.harga):'-',num(i.harga)?rp(num(i.qty)*num(i.harga)):'-']),
     styles:{fontSize:9,cellPadding:2,textColor:[31,42,55],lineColor:[120,130,140]},headStyles:{fillColor:[31,42,55],textColor:[255,255,255],halign:'center',fontStyle:'bold'},
     columnStyles:{0:{cellWidth:10,halign:'center'},2:{cellWidth:18,halign:'right'},3:{cellWidth:20},4:{cellWidth:30,halign:'right'},5:{cellWidth:32,halign:'right'}},margin:{left:14,right:14}});
   y=doc.lastAutoTable.finalY+6;if(y>235){doc.addPage();y=20}
   const ty=y;
   const line=(k,v,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(bold?11:9.5);doc.text(k,140,y);doc.text(v,196,y,{align:'right'});y+=bold?7:5.5};
-  line('Subtotal',rp(subtotal(n)));
+  const gt=grand(n),ada=subtotal(n)>0;
+  line('Subtotal',ada?rp(subtotal(n)):'-');
   if(num(n.diskon))line('Diskon','- '+rp(n.diskon));
   if(num(n.ongkir))line('Ongkos kirim',rp(n.ongkir));
-  doc.line(140,y-3.5,196,y-3.5);line('TOTAL',rp(grand(n)),true);
+  doc.line(140,y-3.5,196,y-3.5);line('TOTAL',ada||gt?rp(gt):'-',true);
   doc.setFont('helvetica','italic');doc.setFontSize(9);
-  const tl=doc.splitTextToSize('Terbilang: '+terbilang(grand(n)).replace(/^./,c=>c.toUpperCase())+' rupiah',115);doc.text(tl,14,ty);
+  const tl=gt>0?doc.splitTextToSize('Terbilang: '+terbilang(gt).replace(/^./,c=>c.toUpperCase())+' rupiah',115):[];if(tl.length)doc.text(tl,14,ty);
   const sy=Math.max(y+8,ty+tl.length*4.5+10);
   signatures(doc,sy,['Penerima','Hormat kami,']);
   doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(HALIM.nama,14+182*3/4,(sy>255?20:sy)+27,{align:'center'});
